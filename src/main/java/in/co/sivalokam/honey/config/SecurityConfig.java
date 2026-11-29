@@ -41,6 +41,7 @@ public class SecurityConfig {
                                 "/api/v1/webhooks/razorpay").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/v1/products",
+                                "/api/v1/contacts",
                                 "/actuator/health",
                                 "/actuator/info").permitAll()
                         .requestMatchers("/error").permitAll()
