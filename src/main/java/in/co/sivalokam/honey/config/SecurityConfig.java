@@ -47,7 +47,8 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
 
                         // Any logged-in user
-                        .requestMatchers("/api/v1/checkout/**", "/api/v1/auth/logout").authenticated()
+                        .requestMatchers("/api/v1/checkout/**", "/api/v1/auth/logout",
+                                "/api/v1/auth/change-password").authenticated()
 
                         // Backend admins only (no admin endpoints yet)
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

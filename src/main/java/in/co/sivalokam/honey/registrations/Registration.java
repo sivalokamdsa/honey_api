@@ -57,6 +57,11 @@ public class Registration {
         this.role = Role.USER;
     }
 
+    /** Replaces the stored BCrypt hash. The caller must already have checked the old password. */
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
+
     /** Backend-only. Not reachable from any request DTO. */
     public void changeRole(Role role) {
         this.role = Objects.requireNonNull(role, "role");

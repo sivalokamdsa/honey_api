@@ -98,6 +98,87 @@ class AuthFlowTest {
         assertThat(login(phone).get("role").asString()).isEqualTo("USER");
     }
 
+    @Test
+    void changePasswordReplacesThePasswordAndKeepsOtherSessions() throws Exception {
+        String phone = randomPhone();
+        register(phone);
+        String token = login(phone).get("token").asString();
+        String otherSession = login(phone).get("token").asString();
+
+        // Anonymous: 401
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changeBody(PASSWORD, "newsecret1")))
+                .andExpect(status().isUnauthorized());
+
+        // Wrong current password: 400, not 401, so the frontend does not log the user out
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changeBody("wrong-pass", "newsecret1")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Current password is incorrect"))
+                .andExpect(jsonPath("$.errors.currentPassword").value("Current password is incorrect"));
+
+        // Success: 2xx, no body needed
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changeBody(PASSWORD, "newsecret1")))
+                .andExpect(status().isNoContent());
+
+        // Old password no longer works; new one does
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"%s\",\"password\":\"%s\"}".formatted(phone, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        assertThat(loginWith(phone, "newsecret1").get("token").asString()).isNotBlank();
+
+        // The session that changed the password still works; the other session stays active
+        mvc.perform(post("/api/v1/checkout/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/checkout/orders")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + otherSession)
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void changePasswordValidatesTheNewPassword() throws Exception {
+        String phone = randomPhone();
+        register(phone);
+        String token = login(phone).get("token").asString();
+
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(changeBody(PASSWORD, "short")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").exists());
+
+        mvc.perform(post("/api/v1/auth/change-password")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"newPassword\":\"newsecret1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.currentPassword").exists());
+    }
+
+    private static String changeBody(String current, String next) {
+        return "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(current, next);
+    }
+
+    private JsonNode loginWith(String phone, String password) throws Exception {
+        MvcResult result = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"phone\":\"%s\",\"password\":\"%s\"}".formatted(phone, password)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+
     private void register(String phone) throws Exception {
         String body = """
                 {"fullName":"Asha Rao","phone":"%s","password":"%s","consent":true}

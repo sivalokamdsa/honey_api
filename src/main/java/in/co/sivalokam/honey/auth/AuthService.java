@@ -10,9 +10,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -63,6 +65,34 @@ public class AuthService {
         return sessions.findActive(SessionTokens.hash(token), OffsetDateTime.now(clock))
                 .map(AuthSession::getRegistration)
                 .map(r -> new AuthenticatedUser(r.getId(), r.getPhone(), r.getRole()));
+    }
+
+    // BCrypt only uses the first 72 bytes and rejects longer input.
+    private static final int MAX_PASSWORD_BYTES = 72;
+
+    /**
+     * Replaces the caller's password after checking the current one. Other sessions stay active.
+     * A wrong current password is 400, not 401: a 401 would log the user out in the frontend.
+     */
+    @Transactional
+    public void changePassword(AuthenticatedUser user, ChangePasswordRequest req) {
+        Registration r = registrations.findById(user.id())
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Please log in to continue"));
+
+        String wrong = "Current password is incorrect";
+        boolean currentMatches = r.getPasswordHash() != null
+                && req.currentPassword().getBytes(StandardCharsets.UTF_8).length <= MAX_PASSWORD_BYTES
+                && passwordEncoder.matches(req.currentPassword(), r.getPasswordHash());
+        if (!currentMatches) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, wrong, Map.of("currentPassword", wrong));
+        }
+
+        if (req.newPassword().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Some fields need fixing",
+                    Map.of("newPassword", "Password is too long"));
+        }
+
+        r.changePasswordHash(passwordEncoder.encode(req.newPassword()));
     }
 
     @Transactional
