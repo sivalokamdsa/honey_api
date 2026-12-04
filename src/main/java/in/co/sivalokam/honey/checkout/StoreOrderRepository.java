@@ -23,6 +23,10 @@ public interface StoreOrderRepository extends JpaRepository<StoreOrder, UUID> {
     Optional<StoreOrder> findByIdForUpdate(@Param("id") UUID id);
 
     /** Orders placed in [from, to), newest first, with their items loaded. For the admin order list. */
+    /** The orders one customer placed, newest first, with their items loaded. For the My Orders list. */
+    @EntityGraph(attributePaths = "items")
+    List<StoreOrder> findByRegistrationIdOrderByCreatedAtDesc(UUID registrationId);
+
     @EntityGraph(attributePaths = "items")
     @Query("select o from StoreOrder o where o.createdAt >= :from and o.createdAt < :to and o.status in :statuses order by o.createdAt desc")
     List<StoreOrder> findPlacedBetween(@Param("from") OffsetDateTime from,

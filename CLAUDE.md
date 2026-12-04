@@ -80,8 +80,8 @@ Errors:
 ### Authorization
 
 - Public: `POST /registrations`, `POST /auth/login`, `POST /webhooks/razorpay`, `GET /products`, `/actuator/health`, `/actuator/info`.
-- Logged in (any role): `/checkout/**`, `POST /auth/logout`.
-- `ADMIN` only: `/api/v1/admin/**` (no endpoints yet).
+- Logged in (any role): `/checkout/**`, `GET /orders`, `POST /auth/logout`, `POST /auth/change-password`.
+- `ADMIN` only: `/api/v1/admin/**` (currently `GET /admin/orders`).
 - Any other path needs a login.
 - A missing or invalid token returns `401` (`detail: "Please log in to continue"`). A logged-in user without the required role returns `403`.
 - Roles are read from the database on each request, so a role change takes effect on the next request.
@@ -180,6 +180,61 @@ Errors:
 - Failures to apply a valid payment (for example, an amount mismatch) are logged and still return 200, so Razorpay does not retry.
 
 Response `200 OK` with an empty body. Response `400` (`detail: "Invalid webhook signature"`) when the signature header is missing or wrong.
+
+### Orders
+
+**`GET /api/v1/orders`** — requires a login. Returns only the orders the caller placed, newest first. The owner comes from the token; there is no user id parameter. Guest orders (no registration) never appear.
+
+Response `200 OK`:
+
+```json
+[
+  {
+    "orderId": "0b045374-6293-46a7-857a-628d7abda087",
+    "status": "paid",
+    "items": [
+      { "productId": "honey-1l", "name": "Honey 1 L", "quantity": 2, "lineTotalPaise": 90000 }
+    ],
+    "currency": "INR",
+    "totalPaise": 90000,
+    "createdAt": "2026-11-14T10:32:05Z"
+  }
+]
+```
+
+No customer block. An empty array when the caller has no orders.
+
+**`GET /api/v1/admin/orders`** — ADMIN only. Every order, newest first. Dates are Indian calendar days (`Asia/Kolkata`) and both ends are inclusive.
+
+Query parameters (all optional, blank means absent):
+- `startDate`, `endDate`: `yyyy-mm-dd`.
+- `status`: `created` or `paid`.
+
+Request: `GET /api/v1/admin/orders?startDate=2026-11-01&endDate=2026-11-30&status=paid`
+
+Response `200 OK`: an array of the same objects as above, plus a `customer` block and `city`:
+
+```json
+[
+  {
+    "orderId": "0b045374-6293-46a7-857a-628d7abda087",
+    "status": "paid",
+    "customer": { "name": "Ravi Kumar", "phone": "9876543210", "email": "ravi@example.com", "city": "Hyderabad" },
+    "items": [
+      { "productId": "honey-1l", "name": "Honey 1 L", "quantity": 2, "lineTotalPaise": 90000 }
+    ],
+    "currency": "INR",
+    "totalPaise": 90000,
+    "createdAt": "2026-11-14T10:32:05Z"
+  }
+]
+```
+
+`city` comes from the customer's registration and is `null` for guest orders. `email` and `city` are omitted when absent.
+
+Errors:
+- `400` (`title: "Some filters need fixing"`): a date not in `yyyy-mm-dd`, `endDate` before `startDate`, or an unknown `status`. Each problem appears in `errors` (`startDate`, `endDate`, or `status`).
+- `401` / `403`: no token / not an admin.
 
 ### Health
 
