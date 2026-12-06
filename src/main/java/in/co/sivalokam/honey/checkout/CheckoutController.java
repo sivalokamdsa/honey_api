@@ -18,13 +18,15 @@ public class CheckoutController {
     }
 
     @PostMapping("/orders")
-    public ResponseEntity<CheckoutOrderResponse> createOrder(@AuthenticationPrincipal AuthenticatedUser user,
+//    public ResponseEntity<CheckoutOrderResponse> createOrder(@AuthenticationPrincipal AuthenticatedUser user,
+      public ResponseEntity<CheckoutOrderResponse> createOrder( AuthenticatedUser user,
                                                              @Valid @RequestBody CheckoutRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createOrder(request, user.id()));
     }
 
     @PostMapping("/verify")
-    public VerifyPaymentResponse verify(@AuthenticationPrincipal AuthenticatedUser user,
+//    public VerifyPaymentResponse verify(@AuthenticationPrincipal AuthenticatedUser user,
+      public VerifyPaymentResponse verify( AuthenticatedUser user,
                                         @Valid @RequestBody VerifyPaymentRequest request) {
         return service.verifyPayment(request, user.id());
     }
