@@ -80,6 +80,11 @@ public class StoreOrder {
         return this.registrationId != null && this.registrationId.equals(registrationId);
     }
 
+    /** Guest orders can be verified by anyone holding a valid payment signature; owned orders only by their owner. */
+    public boolean isVerifiableBy(UUID registrationId) {
+        return this.registrationId == null || isOwnedBy(registrationId);
+    }
+
     public void addItem(StoreOrderItem item) {
         items.add(item);
     }

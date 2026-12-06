@@ -126,7 +126,7 @@ public class CheckoutService {
      */
     public VerifyPaymentResponse verifyPayment(VerifyPaymentRequest req, UUID registrationId) {
         StoreOrder order = orders.findById(req.orderId())
-                .filter(o -> o.isOwnedBy(registrationId))
+                .filter(o -> o.isVerifiableBy(registrationId))
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Order not found"));
 
         if (!order.getRazorpayOrderId().equals(req.razorpayOrderId())) {

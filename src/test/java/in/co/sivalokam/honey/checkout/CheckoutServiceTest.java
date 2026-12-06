@@ -177,4 +177,30 @@ class CheckoutServiceTest {
         assertThat(res).isEqualTo(new VerifyPaymentResponse("paid", id, "pay_1"));
         verify(recorder).recordPaid(id, "pay_1", 45000, PaymentSource.VERIFY, sig);
     }
+
+    @Test
+    void verifyAcceptsGuestOrderWithoutLogin() {
+        UUID id = UUID.randomUUID();
+        when(orders.findById(id)).thenReturn(Optional.of(orderOwnedBy(id, null)));
+        String sig = RazorpaySignatures.hmacSha256Hex("order_XYZ|pay_1", KEY_SECRET);
+
+        VerifyPaymentResponse res = service.verifyPayment(
+                new VerifyPaymentRequest(id, "order_XYZ", "pay_1", sig), null);
+
+        assertThat(res).isEqualTo(new VerifyPaymentResponse("paid", id, "pay_1"));
+        verify(recorder).recordPaid(id, "pay_1", 45000, PaymentSource.VERIFY, sig);
+    }
+
+    @Test
+    void verifyRejectsGuestCallerForOwnedOrder() {
+        UUID id = UUID.randomUUID();
+        when(orders.findById(id)).thenReturn(Optional.of(orderOwnedBy(id, CUSTOMER)));
+        String sig = RazorpaySignatures.hmacSha256Hex("order_XYZ|pay_1", KEY_SECRET);
+
+        assertThatThrownBy(() -> service.verifyPayment(
+                new VerifyPaymentRequest(id, "order_XYZ", "pay_1", sig), null))
+                .isInstanceOfSatisfying(ApiException.class, e ->
+                        assertThat(e.getStatus()).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(recorder);
+    }
 }

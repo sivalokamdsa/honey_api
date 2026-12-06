@@ -79,8 +79,8 @@ Errors:
 
 ### Authorization
 
-- Public: `POST /registrations`, `POST /auth/login`, `POST /webhooks/razorpay`, `GET /products`, `/actuator/health`, `/actuator/info`.
-- Logged in (any role): `/checkout/**`, `GET /orders`, `POST /auth/logout`, `POST /auth/change-password`.
+- Public: `POST /registrations`, `POST /auth/login`, `POST /webhooks/razorpay`, `GET /products`, `/checkout/**` (guest checkout, a token is optional), `/actuator/health`, `/actuator/info`.
+- Logged in (any role): `GET /orders`, `POST /auth/logout`, `POST /auth/change-password`.
 - `ADMIN` only: `/api/v1/admin/**` (currently `GET /admin/orders`).
 - Any other path needs a login.
 - A missing or invalid token returns `401` (`detail: "Please log in to continue"`). A logged-in user without the required role returns `403`.
@@ -108,7 +108,7 @@ Response `200 OK`:
 
 ### Checkout
 
-**`POST /api/v1/checkout/orders`** — requires a login. Prices the cart from the database, checks stock, creates a Razorpay order, and stores an internal order with status `created` owned by the logged-in registration.
+**`POST /api/v1/checkout/orders`** — public. Prices the cart from the database, checks stock, creates a Razorpay order, and stores an internal order with status `created`. If a valid `Authorization: Bearer` token is sent, the order is linked to that registration; otherwise it is a guest order.
 
 Request:
 
@@ -147,7 +147,7 @@ Errors:
 - `400`: validation failure, or `errors` keyed by `items[i].productId` with `Unknown product`, `<name> is out of stock`, or `Each product can appear only once`.
 - `502`: Razorpay order creation failed (`detail: "We couldn't start your payment. Please try again."`).
 
-**`POST /api/v1/checkout/verify`** — requires a login. Checks the Razorpay payment signature and marks the order paid. Safe to call repeatedly for the same payment. Only the customer who placed the order can verify it.
+**`POST /api/v1/checkout/verify`** — public. Checks the Razorpay payment signature and marks the order paid. Safe to call repeatedly for the same payment. Guest orders can be verified by anyone holding a valid signature. An order linked to a registration can be verified only with that registration's token.
 
 Request:
 
@@ -168,7 +168,7 @@ Response `200 OK`:
 
 Errors:
 - `400`: validation failure; `razorpayOrderId` does not match the order; the signature does not match (`errors.razorpaySignature`); or the payment amount does not match the order total.
-- `404`: order not found, or it belongs to another customer (the two cases look the same on purpose).
+- `404`: order not found, or it is linked to a registration and the caller is not that registration (the two cases look the same on purpose).
 - `409`: the order is already paid by a different payment, or this payment belongs to a different order.
 
 ### Razorpay webhook
@@ -288,7 +288,7 @@ Never hard-code secrets in `application.properties`.
 
 - Spring Security with a stateless filter chain. Login creates an opaque random token and stores only its SHA-256 hash in `auth_sessions`. `SessionAuthenticationFilter` resolves `Authorization: Bearer` to an `AuthenticatedUser` (id, phone, role) on each request. It is deliberately not a Spring bean, so it runs only once, through the chain in `SecurityConfig`.
 - Authentication and authorization errors go through `HandlerExceptionResolver` as `ApiException`, so they keep the `ProblemDetail` shape.
-- Controllers that need the caller take `@AuthenticationPrincipal AuthenticatedUser`.
+- Controllers that need the caller take `@AuthenticationPrincipal AuthenticatedUser`. On public paths that accept an optional login (checkout), the principal is `null` for guests, so handle `null`.
 - Roles live on `registrations.role` (`Role` enum: `USER`, `ADMIN`). Only `Registration.changeRole` and `RegistrationService.changeRole` set them.
 
 **Shared helpers.** `common/PhoneNumbers` normalizes phone numbers for both registrations and checkout customers.

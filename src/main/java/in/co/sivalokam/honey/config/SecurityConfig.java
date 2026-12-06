@@ -44,10 +44,12 @@ public class SecurityConfig {
                                 "/api/v1/contacts",
                                 "/actuator/health",
                                 "/actuator/info").permitAll()
+                        // Guest checkout. A token is optional: if one is sent, the order is linked to that registration.
+                        .requestMatchers("/api/v1/checkout/**").permitAll()
                         .requestMatchers("/error").permitAll()
 
                         // Any logged-in user
-                        .requestMatchers("/api/v1/checkout/**", "/api/v1/orders", "/api/v1/auth/logout",
+                        .requestMatchers("/api/v1/orders", "/api/v1/auth/logout",
                                 "/api/v1/auth/change-password").authenticated()
 
                         // Backend admins only (no admin endpoints yet)

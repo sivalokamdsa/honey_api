@@ -7,6 +7,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/api/v1/checkout")
 public class CheckoutController {
@@ -17,17 +19,21 @@ public class CheckoutController {
         this.service = service;
     }
 
+    // Checkout works without a login. @AuthenticationPrincipal is null for guests.
+
     @PostMapping("/orders")
-//    public ResponseEntity<CheckoutOrderResponse> createOrder(@AuthenticationPrincipal AuthenticatedUser user,
-      public ResponseEntity<CheckoutOrderResponse> createOrder( AuthenticatedUser user,
+    public ResponseEntity<CheckoutOrderResponse> createOrder(@AuthenticationPrincipal AuthenticatedUser user,
                                                              @Valid @RequestBody CheckoutRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.createOrder(request, user.id()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createOrder(request, ownerId(user)));
     }
 
     @PostMapping("/verify")
-//    public VerifyPaymentResponse verify(@AuthenticationPrincipal AuthenticatedUser user,
-      public VerifyPaymentResponse verify( AuthenticatedUser user,
+    public VerifyPaymentResponse verify(@AuthenticationPrincipal AuthenticatedUser user,
                                         @Valid @RequestBody VerifyPaymentRequest request) {
-        return service.verifyPayment(request, user.id());
+        return service.verifyPayment(request, ownerId(user));
+    }
+
+    private static UUID ownerId(AuthenticatedUser user) {
+        return user == null ? null : user.id();
     }
 }
