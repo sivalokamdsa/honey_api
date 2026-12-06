@@ -56,7 +56,7 @@ public class AuthService {
         OffsetDateTime expiresAt = now.plus(sessionTtl);
         sessions.save(new AuthSession(SessionTokens.hash(token), r, now, expiresAt));
 
-        return new LoginResponse(r.getId(), r.getFullName(), r.getPhone(), r.getRole(), token, expiresAt);
+        return new LoginResponse(r.getId(), r.getFullName(), r.getPhone(), r.getRole(),r.getEmail(),r.getCity(), token, expiresAt);
     }
 
     /** Resolves a bearer token to the current user. The role is read from the database on each request. */
