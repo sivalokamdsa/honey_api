@@ -6,10 +6,11 @@ public record ProductResponse(
         String description,
         int pricePaise,
         int mrpPaise,
-        boolean inStock) {
+        boolean inStock,
+        String imageUrl) {
 
     static ProductResponse from(Product p) {
         return new ProductResponse(p.getId(), p.getName(), p.getDescription(),
-                p.getPricePaise(), p.getMrpPaise(), p.isInStock());
+                p.getPricePaise(), p.getMrpPaise(), p.isInStock(),p.getImageUrl());
     }
 }

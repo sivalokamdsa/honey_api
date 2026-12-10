@@ -25,6 +25,9 @@ public class Product {
     @Column(name = "in_stock", nullable = false)
     private boolean inStock;
 
+    @Column(name="image_url")
+    private String imageUrl;
+
     protected Product() {
         // required by JPA
     }
@@ -35,4 +38,7 @@ public class Product {
     public int getPricePaise() { return pricePaise; }
     public int getMrpPaise() { return mrpPaise; }
     public boolean isInStock() { return inStock; }
+    public String getImageUrl() {
+        return imageUrl;
+    }
 }
